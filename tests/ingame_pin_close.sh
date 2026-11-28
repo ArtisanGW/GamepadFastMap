@@ -21,8 +21,12 @@
 # start in the game (no square on the map), 5 no reload in time.
 set -u
 SCRIPT_FOLDER="$(cd "$(dirname "$0")" && pwd)"
-# shellcheck source=../../devAddons/game_window.sh
-. "$SCRIPT_FOLDER/../../devAddons/game_window.sh"
+# DevTools (WoWDevHelpers): the first folder up from here that holds it.
+DEV_TOOLS="$SCRIPT_FOLDER"
+while [ "$DEV_TOOLS" != / ] && [ ! -f "$DEV_TOOLS/DevTools/game_window.sh" ]; do DEV_TOOLS="$(dirname "$DEV_TOOLS")"; done
+DEV_TOOLS="$DEV_TOOLS/DevTools"
+# shellcheck source=/dev/null
+. "$DEV_TOOLS/game_window.sh"
 
 ROUNDS=30                         # DebugPinClose.lua's ROUNDS
 ROUND_WAITS=(0.02 0.05 0.1 0.3)   # seconds on the pin before the close, "wait" rounds

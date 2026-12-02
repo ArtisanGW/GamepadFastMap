@@ -1,5 +1,6 @@
 -- GamepadFastMap against a fake game: the game's event registry, its quest log
 -- and the Settings API. From GamepadFastMap:  luajit tests/run.lua
+-- tests/run_both.sh runs them on LuaJIT and on elune (the game's Lua 5.1).
 -- GFM_TEST="part of a name" runs only the tests whose name holds it.
 local failed, passed = 0, 0
 local only = os.getenv("GFM_TEST")

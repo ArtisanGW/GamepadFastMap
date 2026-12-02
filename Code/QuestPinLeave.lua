@@ -35,7 +35,7 @@ local running = false
 local stoppedListening = false   -- the quest log was unhooked this session
 local hookedRebuild = false
 
-local function registry()
+local function GameEventRegistry()
     local eventRegistry = _G.EventRegistry
     if type(eventRegistry) == "table" and type(eventRegistry.RegisterCallback) == "function"
         and type(eventRegistry.UnregisterCallback) == "function" then
@@ -44,7 +44,7 @@ local function registry()
 end
 
 -- The quest the cursor is on (a map pin or the quest log's own icon), or nil.
-local function hoveredQuestID()
+local function HoveredQuestID()
     local manager = _G.POIButtonHighlightManager
     if type(manager) == "table" and type(manager.GetQuestID) == "function" then return manager:GetQuestID() end
 end
@@ -54,7 +54,7 @@ function QuestPinLeave.HideStaleHighlight()
     if not running then return end
     local questLog = _G.QuestScrollFrame
     local highlightedQuestID = questLog and questLog.calloutQuestID
-    if highlightedQuestID == nil or highlightedQuestID == hoveredQuestID() then return end
+    if highlightedQuestID == nil or highlightedQuestID == HoveredQuestID() then return end
     local titleButtons = questLog.titleFramePool
     if type(titleButtons) ~= "table" or type(titleButtons.EnumerateActive) ~= "function" then return end
     for button in titleButtons:EnumerateActive() do
@@ -64,7 +64,7 @@ end
 
 function QuestPinLeave.Start()
     if running then return true end
-    local eventRegistry = registry()
+    local eventRegistry = GameEventRegistry()
     local questLog = _G.QuestScrollFrame
     if not (eventRegistry and type(questLog) == "table") then return false end
     if questLog.IsForbidden and questLog:IsForbidden() then return false end
@@ -85,7 +85,7 @@ end
 function QuestPinLeave.Stop()
     if not running then return end
     running = false
-    local eventRegistry = registry()
+    local eventRegistry = GameEventRegistry()
     if eventRegistry then eventRegistry:UnregisterCallback(QuestPinLeave.LEAVE, QuestPinLeave) end
 end
 

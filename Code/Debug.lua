@@ -36,8 +36,8 @@ local function questLogSlot()
     if type(eventRegistry) ~= "table" or type(questLog) ~= "table" or not eventRegistry.GetCallbacksByEvent then return "unknown" end
     local callbacks = eventRegistry:GetCallbacksByEvent(2, FastMap.QuestPinLeave.LEAVE)
     if type(callbacks) ~= "table" or callbacks[questLog] == nil then return "off" end
-    local ok, secure, taintedBy = pcall(issecurevariable, callbacks, questLog)
-    if not ok then return "on (can't check)" end
+    local succeeded, secure, taintedBy = pcall(issecurevariable, callbacks, questLog)
+    if not succeeded then return "on (can't check)" end
     return secure and "secure" or ("tainted by " .. tostring(taintedBy))
 end
 

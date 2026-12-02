@@ -1,5 +1,5 @@
 -- GamepadFastMap: on the controller UI, the world map opens and closes without
--- its hitch. Settings sit in the game's Options > AddOns > Gamepad Fast Map, or /gpfm.
+-- its hitch. Settings sit in the game's Options > AddOns > Gamepad > Gamepad Fast Map, or /gpfm.
 --
 -- Files, one job each:
 --   GamepadFastMap.lua   saved settings, the settings page, events, /gpfm
@@ -8,7 +8,7 @@
 --   RelatedAddons.lua    hints for our other controller addons
 --   Debug.lua            development builds only: /gpfm debug
 --   DebugPinClose.lua    development builds only: /gpfm debug pins
-local ADDON_NAME = ...
+local ADDON_NAME, addonTable = ...
 
 local FastMap = {
     -- enabled: the fix is on. On by default: it's what the addon is for, and the
@@ -40,12 +40,12 @@ function FastMap.Apply()
     end
 end
 
--- Settings: Options > AddOns > Gamepad Fast Map
+-- Settings: Options > AddOns > Gamepad > Gamepad Fast Map
 
 function FastMap.RegisterSettings()
     if not (Settings and Settings.RegisterVerticalLayoutCategory and Settings.RegisterAddOnSetting) then return end
     local settings = FastMap.GetSettings()
-    local category, layout = Settings.RegisterVerticalLayoutCategory("Gamepad Fast Map")
+    local category, layout = addonTable.SettingsGroup.Register("Gamepad", "Gamepad Fast Map")
     FastMap.category = category
 
     local variableName = "GamepadFastMap_enabled"
@@ -59,7 +59,6 @@ function FastMap.RegisterSettings()
         .. "The map looks and works the same.")
 
     if FastMap.AddRelatedAddonButtons then FastMap.AddRelatedAddonButtons(layout) end   -- RelatedAddons.lua
-    Settings.RegisterAddOnCategory(category)
 end
 
 function FastMap.Open()

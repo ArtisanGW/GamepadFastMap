@@ -1,5 +1,9 @@
 # Gamepad Fast Map
 
+## Unreleased
+
+- Options > AddOns: the settings page is now under Gamepad, with our other gamepad addons, so the list stays short
+
 ## 1.0.1
 
 - Fixed: closing the map with the cursor on a quest pin no longer gets one of the game's controller actions blocked

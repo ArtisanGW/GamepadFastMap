@@ -103,12 +103,22 @@ local function boot(options)
         end,
         SetOnValueChangedCallback = function(variableName, callback) game.settingChanged[variableName] = callback end,
         CreateCheckbox = function() return {} end,
+        -- SettingsGroup.lua: the page goes under its system's row
+        RegisterVerticalLayoutSubcategory = function(row, name)
+            local category, layout = Settings.RegisterVerticalLayoutCategory(name)
+            category.row = row
+            return category, layout
+        end,
+        RegisterInitializer = function() end,
         RegisterAddOnCategory = function() end,
     }
     _G.C_AddOns = { DoesAddOnExist = function() return true end }
 
-    for _, file in ipairs({ "Code/GamepadFastMap.lua", "Code/QuestPinLeave.lua", "Code/Popup.lua", "Code/RelatedAddons.lua" }) do
-        assert(loadfile(file))("GamepadFastMap")
+    _G.ArtisanSettingsGroups = nil
+    _G.CreateSettingsButtonInitializer = function(name, buttonText, buttonClick) return { name = name, buttonText = buttonText, buttonClick = buttonClick } end
+    local namespace = {}
+    for _, file in ipairs({ "Code/SettingsGroup.lua", "Code/GamepadFastMap.lua", "Code/QuestPinLeave.lua", "Code/Popup.lua", "Code/RelatedAddons.lua" }) do
+        assert(loadfile(file))("GamepadFastMap", namespace)
     end
     _G.GamepadFastMap.Popup = { Show = function(popup) game.popups[#game.popups + 1] = popup end }
     game.fire = function(event, ...)

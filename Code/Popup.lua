@@ -20,16 +20,52 @@
 -- controller's atlas from InputIconTextureSetUtility (InputIconTexture.lua:565).
 -- Without one, a hint line says which does what instead. It's our own frame, not the game's
 -- StaticPopup (shared windows the controller steers: our code in them breaks its
--- navigation). Holding a secure button, it can't be shown in a fight: it
--- opens once the fight is over.
+-- navigation). Holding a secure button, it can't be shown or hidden in a fight
+-- (the game protects a frame with a secure child, API ScriptRegion:IsProtected):
+-- asked for in one, it opens once the fight is over; closed in one, it closes then.
 local FastMap = _G.GamepadFastMap
 
 local Popup = { WIDTH = 440, BUTTON_WIDTH = 170, BUTTON_HEIGHT = 24, BUTTONS = 3, HINT_HEIGHT = 18 }
 FastMap.Popup = Popup
 
 local frame                -- the popup, built on its first show
-local combatEndFrame       -- waits for the fight to end to show a popup asked for in it
-local pendingOptions       -- that popup's options
+local combatEndFrame       -- waits for the fight to end to close or show the popup
+local hideAfterCombat      -- closed in a fight: it hides when the fight ends
+local pendingOptions       -- the options of a popup asked for in a fight
+
+local function OnCombatEnd(self)
+    self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+    -- the close first: a popup asked for after it opens
+    if hideAfterCombat then
+        hideAfterCombat = false
+        frame:Hide()
+    end
+    if pendingOptions then
+        local waitingOptions = pendingOptions
+        pendingOptions = nil
+        Popup.Show(waitingOptions)
+    end
+end
+
+local function WaitForCombatEnd()
+    if not combatEndFrame then
+        combatEndFrame = CreateFrame("Frame")
+        combatEndFrame:SetScript("OnEvent", OnCombatEnd)
+    end
+    combatEndFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+end
+
+-- Closes the popup, or in a fight once it's over.
+local function HidePopup()
+    if not frame then return end
+    frame.editBox:ClearFocus()   -- the keys go back to the game now, also in a fight
+    if InCombatLockdown() then
+        hideAfterCombat = true
+        WaitForCombatEnd()
+        return
+    end
+    frame:Hide()
+end
 
 local function BuildPopup()
     frame = CreateFrame("Frame", "GamepadFastMapPopup", UIParent)
@@ -49,7 +85,7 @@ local function BuildPopup()
     frame.editBox:SetSize(Popup.WIDTH - 70, 24)
     frame.editBox:SetPoint("TOP", frame.text, "BOTTOM", 0, -12)
     frame.editBox:SetAutoFocus(false)
-    frame.editBox:SetScript("OnEscapePressed", function() frame:Hide() end)
+    frame.editBox:SetScript("OnEscapePressed", HidePopup)
 
     -- Plain buttons, and one secure Reload (created now, out of combat).
     frame.buttons = {}
@@ -59,7 +95,7 @@ local function BuildPopup()
         button:RegisterForClicks("AnyUp")
         button:SetScript("OnClick", function(self)
             local onClick = self.onClick
-            frame:Hide()
+            HidePopup()
             if onClick then onClick() end
         end)
         frame.buttons[index] = button
@@ -200,20 +236,10 @@ function Popup.Show(options)
     if InCombatLockdown() then
         -- A frame holding a secure button can't be shown in combat: after the fight.
         pendingOptions = options
-        if not combatEndFrame then
-            combatEndFrame = CreateFrame("Frame")
-            combatEndFrame:SetScript("OnEvent", function(self)
-                self:UnregisterEvent("PLAYER_REGEN_ENABLED")
-                if pendingOptions then
-                    local waitingOptions = pendingOptions
-                    pendingOptions = nil
-                    Popup.Show(waitingOptions)
-                end
-            end)
-        end
-        combatEndFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
+        WaitForCombatEnd()
         return false
     end
+    hideAfterCombat = false
     if not frame then BuildPopup() end
     LayoutPopup(options)
     frame:Show()
@@ -224,4 +250,6 @@ function Popup.Show(options)
     return true
 end
 
-function Popup.Hide() if frame then frame:Hide() end end
+function Popup.Hide()
+    HidePopup()
+end

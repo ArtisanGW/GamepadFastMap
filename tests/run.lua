@@ -231,5 +231,113 @@ test("saved keys the addon doesn't use are dropped", function()
     expectEqual(_G.GamepadFastMapDB.enabled, true, "enabled")
 end)
 
+-- The game's frames as far as the popup needs them. A frame with a secure child is
+-- protected (API ScriptRegion:IsProtected), and in a fight the game blocks addon code
+-- that shows, hides or places a protected frame, or clears override bindings: the
+-- call does nothing (ADDON_ACTION_BLOCKED). blocked lists those calls.
+local function loadPopupInFakeGame()
+    local widgets = { inCombat = false, blocked = {}, frames = {} }
+    local function isProtected(frame)
+        if frame.secure then return true end
+        for _, child in ipairs(frame.children) do
+            if isProtected(child) then return true end
+        end
+        return false
+    end
+    local function allowed(frame, method)
+        if widgets.inCombat and isProtected(frame) then
+            widgets.blocked[#widgets.blocked + 1] = method
+            return false
+        end
+        return true
+    end
+    local methods = {}
+    local function newWidget(parent, secure)
+        local widget = setmetatable({ shown = true, children = {}, scripts = {}, events = {}, secure = secure }, { __index = methods })
+        if parent then parent.children[#parent.children + 1] = widget end
+        widgets.frames[#widgets.frames + 1] = widget
+        return widget
+    end
+    function methods:Show() if allowed(self, "Show") then self.shown = true end end
+    function methods:Hide()
+        if not allowed(self, "Hide") or not self.shown then return end
+        self.shown = false
+        if self.scripts.OnHide then self.scripts.OnHide(self) end
+    end
+    function methods:SetShown(shown) if shown then self:Show() else self:Hide() end end
+    function methods:IsShown() return self.shown end
+    for _, method in ipairs({ "SetPoint", "ClearAllPoints", "SetSize", "SetWidth", "SetHeight", "SetAllPoints" }) do
+        methods[method] = function(self) allowed(self, method) end
+    end
+    function methods:SetScript(name, handler) self.scripts[name] = handler end
+    function methods:RegisterEvent(event) self.events[event] = true end
+    function methods:UnregisterEvent(event) self.events[event] = nil end
+    function methods:SetText(text) self.text = text end
+    function methods:GetText() return self.text end
+    function methods:SetFocus() self.focused = true end
+    function methods:ClearFocus() self.focused = false end
+    function methods:CreateFontString() return newWidget(self) end
+    function methods:CreateTexture() return newWidget(self) end
+    -- any other widget method does nothing (fields such as controllerIcon stay nil)
+    setmetatable(methods, { __index = function(_, key)
+        if key:match("^%u") then return function() end end
+    end })
+
+    _G.UIParent = newWidget()
+    _G.CreateFrame = function(_, _, parent, template)
+        return newWidget(parent, template ~= nil and template:find("SecureActionButtonTemplate", 1, true) ~= nil)
+    end
+    _G.InCombatLockdown = function() return widgets.inCombat end
+    _G.ClearOverrideBindings = function(owner) allowed(owner, "ClearOverrideBindings") end
+    _G.InputUtil = nil
+    _G.GamepadFastMap = {}
+    assert(loadfile("Code/Popup.lua"))("GamepadFastMap", {})
+    widgets.Popup = _G.GamepadFastMap.Popup
+    function widgets.endFight()
+        widgets.inCombat = false
+        for _, frame in ipairs(widgets.frames) do
+            if frame.events.PLAYER_REGEN_ENABLED then frame.scripts.OnEvent(frame, "PLAYER_REGEN_ENABLED") end
+        end
+    end
+    return widgets
+end
+
+local RELOAD_LATER = { text = "x", copyText = "https://example", buttons = { { text = "Reload", reload = true }, { text = "Later" } } }
+
+test("popup closed in a fight: nothing blocked, it closes when the fight ends", function()
+    local widgets = loadPopupInFakeGame()
+    widgets.Popup.Show(RELOAD_LATER)
+    local popup = widgets.Popup.frame
+    expectEqual(popup.reloadButton.shown, true, "reload shown")
+    widgets.inCombat = true
+    local later = popup.buttons[1]
+    later.scripts.OnClick(later)
+    expectEqual(#widgets.blocked, 0, "blocked calls in the fight (" .. table.concat(widgets.blocked, ", ") .. ")")
+    expectEqual(popup.editBox.focused, false, "the copy line lets the keys go")
+    widgets.endFight()
+    expectEqual(#widgets.blocked, 0, "blocked calls after the fight")
+    expectEqual(popup.shown, false, "closed after the fight")
+end)
+
+test("popup closed with Escape in a fight, another asked for: closed, then the new one opens", function()
+    local widgets = loadPopupInFakeGame()
+    widgets.Popup.Show(RELOAD_LATER)
+    local popup = widgets.Popup.frame
+    widgets.inCombat = true
+    popup.editBox.scripts.OnEscapePressed(popup.editBox)
+    widgets.Popup.Show({ text = "second", buttons = { { text = "Close" } } })
+    widgets.endFight()
+    expectEqual(#widgets.blocked, 0, "blocked calls (" .. table.concat(widgets.blocked, ", ") .. ")")
+    expectEqual(popup.shown, true, "the second popup is open")
+    expectEqual(popup.buttons[1].text, "Close", "and shows its button")
+end)
+
+test("popup closed out of a fight: it closes at once", function()
+    local widgets = loadPopupInFakeGame()
+    widgets.Popup.Show(RELOAD_LATER)
+    widgets.Popup.Hide()
+    expectEqual(widgets.Popup.frame.shown, false, "closed")
+end)
+
 print(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

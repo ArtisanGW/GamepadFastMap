@@ -14,6 +14,10 @@ local FastMap = {
     -- enabled: the fix is on. On by default: it's what the addon is for, and the
     -- map looks and works as the game's own either way.
     DEFAULTS = { enabled = true },
+    -- Saved keys with no default that are kept too: the results of the
+    -- development tools (Debug.lua, DebugPinClose.lua), saved by the reload
+    -- that ends them and read after it.
+    RESULT_KEYS = { debugWatch = true, debugPinClose = true },
 }
 _G.GamepadFastMap = FastMap
 
@@ -21,7 +25,7 @@ function FastMap.GetSettings()
     if type(GamepadFastMapDB) ~= "table" then GamepadFastMapDB = {} end
     local settings = GamepadFastMapDB
     for key in pairs(settings) do
-        if FastMap.DEFAULTS[key] == nil then settings[key] = nil end
+        if FastMap.DEFAULTS[key] == nil and not FastMap.RESULT_KEYS[key] then settings[key] = nil end
     end
     for key, defaultValue in pairs(FastMap.DEFAULTS) do
         if settings[key] == nil then settings[key] = defaultValue end

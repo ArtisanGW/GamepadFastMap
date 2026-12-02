@@ -339,5 +339,12 @@ test("popup closed out of a fight: it closes at once", function()
     expectEqual(widgets.Popup.frame.shown, false, "closed")
 end)
 
+test("the development tools' saved results are kept", function()
+    local watch, pinClose = { summary = "watch" }, { rounds = 30 }
+    boot({ saved = { enabled = true, debugWatch = watch, debugPinClose = pinClose } })
+    expectEqual(_G.GamepadFastMapDB.debugWatch, watch, "debugWatch")
+    expectEqual(_G.GamepadFastMapDB.debugPinClose, pinClose, "debugPinClose")
+end)
+
 print(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

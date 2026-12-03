@@ -32,7 +32,7 @@ ROUNDS=30                         # DebugPinClose.lua's ROUNDS
 ROUND_WAITS=(0.02 0.05 0.1 0.3)   # seconds on the pin before the close, "wait" rounds
 MAP_KEY="m"                       # the game's default for the world map
 RELOAD_WAIT=120
-SAVED_VARIABLES="/var/mnt/Jeux/Jeux - Installations/World of Warcraft/_forever_/WTF/Account/129527646#1/SavedVariables/GamepadFastMap.lua"
+SAVED_VARIABLES="${WOW_GAME_DIR:-/var/mnt/Jeux/Jeux - Installations/World of Warcraft/_forever_}/WTF/Account/129527646#1/SavedVariables/GamepadFastMap.lua"
 SCREENSHOT_FILE="$(mktemp --suffix=.png)"
 trap 'rm -f "$SCREENSHOT_FILE"' EXIT
 

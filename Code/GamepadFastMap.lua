@@ -1,18 +1,10 @@
--- GamepadFastMap: on the controller UI, the world map opens and closes without
--- its hitch. Settings sit in the game's Options > AddOns > Gamepad > Gamepad Fast Map, or /gpfm.
---
--- Files, one job each:
---   GamepadFastMap.lua   saved settings, the settings page, events, /gpfm
---   QuestPinLeave.lua    the fix: the quest log rebuilt once, not once per quest pin
---   Popup.lua            a popup in the game's style
---   RelatedAddons.lua    hints for our other controller addons
---   Debug.lua            development builds only: /gpfm debug
---   DebugPinClose.lua    development builds only: /gpfm debug pins
+-- On the controller UI, the world map opens and closes without its hitch (the
+-- fix: QuestPinLeave.lua). Settings: Options > AddOns > Gamepad, or /gpfm.
 local ADDON_NAME, addonTable = ...
 
 local FastMap = {
-    -- enabled: the fix is on. On by default: it's what the addon is for, and the
-    -- map looks and works as the game's own either way.
+    -- enabled: the fix is on. On by default: it's what the addon is for, and
+    -- the map looks and works as the game's own either way.
     DEFAULTS = { enabled = true },
     -- Saved keys with no default that are kept too: the results of the
     -- development tools (Debug.lua, DebugPinClose.lua), saved by the reload
@@ -34,7 +26,7 @@ function FastMap.GetSettings()
 end
 
 -- Starts or stops the fix, as the settings say. Turned off after it ran, the
--- game's own handling comes back with a reload (QuestPinLeave.lua): offered here.
+-- game's own handling comes back with a reload: offered here.
 function FastMap.Apply()
     if FastMap.GetSettings().enabled then return FastMap.QuestPinLeave.Start() end
     FastMap.QuestPinLeave.Stop()
@@ -62,7 +54,8 @@ function FastMap.RegisterSettings()
         .. "With this on, it doesn't, and the quest list's highlight still goes when the cursor leaves a quest pin. "
         .. "The map looks and works the same.")
 
-    if FastMap.AddRelatedAddonButtons then FastMap.AddRelatedAddonButtons(layout) end   -- RelatedAddons.lua
+    -- RelatedAddons.lua
+    if FastMap.AddRelatedAddonButtons then FastMap.AddRelatedAddonButtons(layout) end
 end
 
 function FastMap.Open()

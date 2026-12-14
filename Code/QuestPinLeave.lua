@@ -1,29 +1,6 @@
--- Why the world map hitches on the controller UI, and the fix.
---
--- With the controller UI on, the game "leaves" every map pin it lets go of: each
--- time the map opens, closes or redraws its quest pins, each released pin runs its
--- OnMouseLeave (forever branch: Blizzard_MapCanvas.lua:409-412, UnregisterPin ->
--- ExitMapPin). A quest pin's leave sends "MapCanvas.QuestPin.OnLeave"
--- (QuestDataProvider.lua:290), and the quest log answers each one by rebuilding
--- itself in full (QuestMapFrame.lua:1267-1270, QuestLogQuests_Update). With 20 quest
--- pins that's 20 rebuilds in one frame: 100 to 300 ms each time the map opens or
--- closes. The rebuild only clears the quest log's highlight of the quest whose pin
--- the cursor was on (calloutQuestID, QuestMapFrame.lua:1954).
---
--- The fix:
---   1. The quest log stops listening to that message, once. Nothing is ever
---      written back into the game's event registry: a callback registered from
---      addon code runs as addon code, and the quest log's rebuild then taints what
---      it writes. Inside the map's close (B on the controller) that got the game's
---      SetPreferredGamepadInteractTarget() blocked (seen 2026-11-24, taintLog 4).
---   2. What the rebuild did is done by hiding a texture: once the cursor is off
---      the quest's pin, the quest log's highlight of it is hidden. The game's own
---      "cursor on a quest pin" is POIButtonHighlightManager (set before a pin's
---      enter message, cleared before its leave: QuestDataProvider.lua:279-289).
---      Checked at each leave, and after each rebuild the game does for its own
---      reasons (a post-hook: hooksecurefunc, which leaves the game's code secure).
--- Turned off (Stop): the quest log listens again only after a reload, as the game
--- set it at load. Putting it back from addon code is what tainted.
+-- The hitch: on the controller UI each released map pin runs OnMouseLeave, and
+-- each quest pin's leave rebuilds the whole quest log (20 pins: 100-300 ms).
+-- The rebuild only clears the highlight of the quest left (calloutQuestID).
 local FastMap = _G.GamepadFastMap
 
 local QuestPinLeave = {
@@ -44,12 +21,14 @@ local function GameEventRegistry()
 end
 
 -- The quest the cursor is on (a map pin or the quest log's own icon), or nil.
+-- The game sets it before a pin's enter message, clears it before its leave.
 local function HoveredQuestID()
     local manager = _G.POIButtonHighlightManager
     if type(manager) == "table" and type(manager.GetQuestID) == "function" then return manager:GetQuestID() end
 end
 
 -- The quest log still highlights a quest the cursor left: hide that highlight.
+-- Run at each leave and after each rebuild the game does (a secure post-hook).
 function QuestPinLeave.HideStaleHighlight()
     if not running then return end
     local questLog = _G.QuestScrollFrame
@@ -69,6 +48,8 @@ function QuestPinLeave.Start()
     if not (eventRegistry and type(questLog) == "table") then return false end
     if questLog.IsForbidden and questLog:IsForbidden() then return false end
     running = true
+    -- Once, never put back: re-registered from addon code, the rebuild taints
+    -- and the map's close (B) gets SetPreferredGamepadInteractTarget() blocked.
     if not stoppedListening then
         eventRegistry:UnregisterCallback(QuestPinLeave.LEAVE, questLog)
         stoppedListening = true

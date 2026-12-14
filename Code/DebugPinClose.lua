@@ -1,23 +1,6 @@
--- Development builds only (left out of the release, see .pkgmeta).
--- /gpfm debug pins: the in-game half of tests/ingame_pin_close.sh, which closes
--- the map with the cursor on a quest pin, again and again, at different moments
--- (the same instant as the hover, a few frames after, just after leaving it).
--- Hard to do by hand with a controller; the script does it with the mouse and
--- the map key.
---
--- While it runs, each time the map is open a magenta square sits on one quest
--- pin, so the script can find it on a screenshot. Nothing here touches the
--- game's map or quest log: it only reads them, and listens.
--- Each map close is one round, logged with:
---   hovered      the cursor was on a quest pin when the map closed
---   frames       frames between that pin's enter and the close (0 = same frame)
---   stale        quest log titles still highlighted for a quest the cursor left
---   secure       whether the quest log's highlight value is still the game's own
--- and every action the game refused (ADDON_ACTION_BLOCKED / FORBIDDEN) is kept
--- with its addon and function: the crash this checks was
--- SetPreferredGamepadInteractTarget() blocked as the map closed on a hovered pin.
--- It ends after ROUNDS closes (or SECONDS) with a reload box; the reload saves
--- GamepadFastMapDB.debugPinClose, which the script reads.
+-- Development builds only. In-game half of tests/ingame_pin_close.sh: logs each
+-- map close on a quest pin (magenta square marks it for the script) and every
+-- blocked action. Ends after ROUNDS or SECONDS; the reload saves the results.
 local FastMap = _G.GamepadFastMap
 local Debug = FastMap.Debug
 

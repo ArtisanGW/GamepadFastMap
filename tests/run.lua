@@ -1,6 +1,5 @@
--- GamepadFastMap against a fake game: the game's event registry, its quest log
--- and the Settings API. From GamepadFastMap:  luajit tests/run.lua
--- tests/run_both.sh runs them on LuaJIT and on elune (the game's Lua 5.1).
+-- GamepadFastMap against a fake game: event registry, quest log, Settings API.
+-- From the repo: luajit tests/run.lua (tests/run_both.sh: LuaJIT and elune).
 -- GFM_TEST="part of a name" runs only the tests whose name holds it.
 local failed, passed = 0, 0
 local only = os.getenv("GFM_TEST")
@@ -16,12 +15,9 @@ end
 local ENTER, LEAVE = "MapCanvas.QuestPin.OnEnter", "MapCanvas.QuestPin.OnLeave"
 local QUESTS = 20
 
--- The game's event registry as it behaves (CallbackRegistry.lua, forever branch):
--- one callback per owner and event, called as func(owner, ...); one removed while
--- the event runs is skipped if not reached yet. callbackOrder: "game first" or
--- "addon first", the order the quest log and the addon hear an event in.
--- writesForQuestLog counts registrations of the quest log's callbacks after load:
--- each one would run the quest log's code as addon code (tainted).
+-- The game's event registry: one callback per owner and event; one removed mid
+-- event is skipped if not reached. callbackOrder: "game first"/"addon first".
+-- writesForQuestLog: quest log re-registrations after load (each would taint).
 local function newEventRegistry(callbackOrder)
     local registry = { callbacks = {}, writesForQuestLog = 0 }
     function registry:RegisterCallback(event, func, owner)
@@ -43,7 +39,8 @@ local function newEventRegistry(callbackOrder)
             return firstIsGame and not secondIsGame
         end)
         for _, owner in ipairs(owners) do
-            local func = callbacks[owner]   -- read when reached: removed ones are skipped
+            -- read when reached: removed ones are skipped
+            local func = callbacks[owner]
             if func then func(owner, ...) end
         end
     end
@@ -55,8 +52,8 @@ local function boot(options)
     options = options or {}
     game = { rebuilds = 0, frames = {}, popups = {} }
     _G.EventRegistry = newEventRegistry(options.order)
-    -- The quest log as the game makes it (QuestMapFrame.lua:1247-1270), with one
-    -- title button per quest whose highlight shows the quest under the cursor (:1954).
+    -- The quest log as the game makes it, one title button per quest, whose
+    -- highlight shows the quest under the cursor.
     local questLog = { buttons = {} }
     for questID = 1, QUESTS do questLog.buttons[questID] = { questID = questID, HighlightTexture = {
         shown = false, Hide = function(self) self.shown = false end } } end
@@ -129,7 +126,7 @@ local function boot(options)
     game.fire("PLAYER_LOGIN")
 end
 
--- A quest pin, as QuestDataProvider.lua:279-290: the highlight manager first, then the message.
+-- A quest pin, as the game's: the highlight manager first, then the message.
 local function enterPin(questID)
     _G.POIButtonHighlightManager.questID = questID
     _G.EventRegistry:TriggerEvent(ENTER, {}, questID)
@@ -138,7 +135,7 @@ local function leavePin()
     _G.POIButtonHighlightManager.questID = nil
     _G.EventRegistry:TriggerEvent(LEAVE)
 end
--- The map lets go of its quest pins: each one's leave (Blizzard_MapCanvas.lua:409-412).
+-- The map lets go of its quest pins: each one's leave.
 local function releasePins(count) for _ = 1, count do leavePin() end end
 local function highlighted(questID) return _G.QuestScrollFrame.buttons[questID].HighlightTexture.shown end
 
@@ -232,11 +229,9 @@ test("saved keys the addon doesn't use are dropped", function()
     expectEqual(_G.GamepadFastMapDB.enabled, true, "enabled")
 end)
 
--- The game's frames as far as the popup needs them. A frame with a secure child is
--- protected (API ScriptRegion:IsProtected), and in a fight the game blocks addon code
--- that shows, hides or places a protected frame, or sets or clears override bindings:
--- the call does nothing (ADDON_ACTION_BLOCKED). blocked lists those calls.
--- withController: the controller UI is on, so A and B are bound to the popup's buttons.
+-- A frame with a secure child is protected: in a fight the game blocks (no-op)
+-- showing, hiding, placing it and override bindings; blocked lists those calls.
+-- withController: controller UI on, A and B bound to the popup's buttons.
 local function loadPopupInFakeGame(withController)
     local widgets = { inCombat = false, blocked = {}, frames = {}, bindings = {}, reloads = 0 }
     local function isProtected(frame)
@@ -260,7 +255,7 @@ local function loadPopupInFakeGame(withController)
         end
         return true
     end
-    -- key -> { owner = the frame that set it, buttonName = the button it clicks }
+    -- key -> { owner = the frame that set it, buttonName = button it clicks }
     local function clearBindings(owner)
         for key, binding in pairs(widgets.bindings) do
             if binding.owner == owner then widgets.bindings[key] = nil end
@@ -297,7 +292,7 @@ local function loadPopupInFakeGame(withController)
     function methods:ClearFocus() self.focused = false end
     function methods:CreateFontString() return newWidget(self) end
     function methods:CreateTexture() return newWidget(self) end
-    -- any other widget method does nothing (fields such as controllerIcon stay nil)
+    -- any other widget method does nothing (controllerIcon and such stay nil)
     setmetatable(methods, { __index = function(_, key)
         if key:match("^%u") then return function() end end
     end })
@@ -318,9 +313,8 @@ local function loadPopupInFakeGame(withController)
     _G.ClearOverrideBindings = function(owner)
         if allowedOutOfFight("ClearOverrideBindings") then clearBindings(owner) end
     end
-    -- The game's secure wraps (SecureHandlers.lua:267-290 and 602, forever branch): the
-    -- snippet runs before the frame's own click, in a fight only on a protected frame,
-    -- and there its owner (the header) clears its bindings, in a fight too.
+    -- The game's secure wraps: the snippet runs before the frame's own click
+    -- (in a fight only on a protected frame), and its owner clears bindings.
     _G.SecureHandlerWrapScript = function(frame, script, header, preBody)
         assert(not widgets.inCombat, "SecureHandlerWrapScript in a fight")
         assert(header.secure, "Header frame must be explicitly protected")
@@ -339,7 +333,7 @@ local function loadPopupInFakeGame(withController)
     _G.GamepadFastMap = {}
     assert(loadfile("Code/Popup.lua"))("GamepadFastMap", {})
     widgets.Popup = _G.GamepadFastMap.Popup
-    -- A click by the player; the secure Reload's own click runs its /reload macro.
+    -- A click by the player; the secure Reload's click runs its /reload macro.
     function widgets.click(button)
         if button.scripts.PreClick then button.scripts.PreClick(button, "LeftButton", false) end
         if button.scripts.OnClick then

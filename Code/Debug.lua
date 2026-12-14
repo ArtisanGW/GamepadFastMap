@@ -1,17 +1,6 @@
--- Development builds only (left out of the release, see .pkgmeta).
--- /gpfm debug   says whether the fix runs, whether the quest log listens to quest
---              pin leaves right now, and whether its highlight is still the game's
---              own (not tainted by addon code): hover a quest pin with the
---              controller, move off it, then run it.
--- /gpfm debug watch   90 seconds: hover quest pins and close the map, also both
---              at once. Logs each quest pin enter and leave (and an enter that
---              comes while a leave is still being sent), and each change of the
---              quest log's place in the game's event registry: listening or not,
---              and whether that place is still the game's own or tainted (a
---              tainted one makes the quest log's rebuild run as addon code).
---              Saved in GamepadFastMapDB.debugWatch on the reload at the end.
--- /gpfm debug pins   the map close test run by tests/ingame_pin_close.sh
---              (DebugPinClose.lua).
+-- Development builds only. /gpfm debug: fix running, quest log listening, its
+-- highlight still secure. watch: 90 s log of pin enters/leaves and registry
+-- taint, saved on reload. pins: tests/ingame_pin_close.sh (DebugPinClose.lua).
 local FastMap = _G.GamepadFastMap
 
 local Debug = {}
@@ -26,11 +15,12 @@ local function questLogListening()
     local eventRegistry, questLog = _G.EventRegistry, _G.QuestScrollFrame
     if type(eventRegistry) ~= "table" or type(questLog) ~= "table" then return nil end
     local callbacks = eventRegistry.GetCallbacksByEvent
-        and eventRegistry:GetCallbacksByEvent(2, FastMap.QuestPinLeave.LEAVE)   -- CallbackType.Function (CallbackRegistry.lua:11)
+        -- 2: CallbackType.Function
+        and eventRegistry:GetCallbacksByEvent(2, FastMap.QuestPinLeave.LEAVE)
     return type(callbacks) == "table" and callbacks[questLog] ~= nil
 end
 
--- The quest log's place in the registry's leave list: "off", "secure", or "tainted by X".
+-- The quest log in the registry's leave list: "off", "secure", "tainted by X".
 local function questLogSlot()
     local eventRegistry, questLog = _G.EventRegistry, _G.QuestScrollFrame
     if type(eventRegistry) ~= "table" or type(questLog) ~= "table" or not eventRegistry.GetCallbacksByEvent then return "unknown" end
@@ -62,7 +52,7 @@ local function onPinEvent(eventName)
     if eventName == "leave" then watch.checkHighlightNextFrame = true end
 end
 
--- What the quest log's own leave wrote: the game's, or tainted (its rebuild ran as addon code).
+-- What the quest log's leave wrote: the game's, or tainted (rebuilt as addon).
 local function highlightState()
     local secure, taintedBy = issecurevariable(_G.QuestScrollFrame, "calloutQuestID")
     return secure and "secure" or ("tainted by " .. tostring(taintedBy))
@@ -120,7 +110,7 @@ end
 
 function Debug.Command(arguments)
     if arguments == "watch" then return Watch.Start() end
-    if arguments == "pins" then return Debug.PinClose.Start() end   -- DebugPinClose.lua
+    if arguments == "pins" then return Debug.PinClose.Start() end
     local questLog = _G.QuestScrollFrame
     report("fix running: " .. tostring(FastMap.QuestPinLeave.IsRunning()))
     report("quest log listening to leaves: " .. tostring(questLogListening()))
